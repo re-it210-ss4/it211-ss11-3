@@ -1,0 +1,133 @@
+# Phần 1: Phân tích logic
+
+Trong hệ thống thương mại điện tử, dữ liệu sản phẩm và dữ liệu giỏ hàng thường thay đổi liên tục do nhiều người dùng có thể thao tác đồng thời. Nếu xử lý không tốt sẽ dễ dẫn đến dữ liệu không nhất quán giữa giỏ hàng và tồn kho thực tế.
+
+Xét kịch bản sau:
+
+- Người dùng A thêm sản phẩm X vào giỏ hàng với số lượng 5.
+- Tại thời điểm này sản phẩm X đang còn tồn kho 10 sản phẩm.
+- Sau đó người dùng B mua 3 sản phẩm X thành công.
+- Tồn kho của sản phẩm X giảm từ 10 xuống còn 7.
+- Tiếp theo người dùng A cập nhật số lượng sản phẩm X trong giỏ hàng từ 5 lên 7.
+
+Nếu hệ thống chỉ kiểm tra dữ liệu tồn kho tại thời điểm sản phẩm được thêm vào giỏ mà không kiểm tra lại tại thời điểm cập nhật thì sẽ phát sinh nhiều vấn đề.
+
+## Vấn đề thứ nhất: Vượt quá tồn kho thực tế
+
+Sau khi người dùng B mua hàng:
+
+```text
+Tồn kho còn lại = 7
+```
+
+Người dùng A đang có:
+
+```text
+5 sản phẩm trong giỏ
+```
+
+Sau đó cập nhật lên:
+
+```text
+7 sản phẩm
+```
+
+Nếu hệ thống kiểm tra sai logic, ví dụ chỉ kiểm tra:
+
+```text
+7 <= 10
+```
+
+theo dữ liệu cũ thì cập nhật vẫn được chấp nhận.
+
+Trong thực tế người dùng A cần thêm:
+
+```text
+7 - 5 = 2 sản phẩm
+```
+
+Hệ thống phải kiểm tra tồn kho hiện tại chứ không được dùng dữ liệu cũ.
+
+Nếu không kiểm tra đúng có thể gây ra tình trạng:
+
+```text
+Overselling
+```
+
+nghĩa là tổng số sản phẩm được bán vượt quá số lượng thực tế trong kho.
+
+## Vấn đề thứ hai: Dữ liệu giỏ hàng không đồng bộ với dữ liệu sản phẩm
+
+Một trường hợp khác là sản phẩm X bị xóa khỏi hệ thống sau khi đã được thêm vào giỏ.
+
+Ví dụ:
+
+- Người dùng A đã thêm sản phẩm X vào giỏ
+- Quản trị viên ngừng kinh doanh và xóa sản phẩm X
+
+Sau đó người dùng A thực hiện cập nhật số lượng hoặc xóa sản phẩm khỏi giỏ.
+
+Nếu hệ thống không xử lý trường hợp này thì có thể xảy ra:
+
+```text
+NullPointerException
+```
+
+hoặc:
+
+```text
+ProductNotFoundException
+```
+
+khi hệ thống cố truy cập thông tin sản phẩm đã bị xóa.
+
+## Vấn đề thứ ba: Giá sản phẩm không được cập nhật
+
+Theo yêu cầu nghiệp vụ, tổng tiền phải tính theo giá hiện hành thay vì giá tại thời điểm thêm vào giỏ.
+
+Ví dụ:
+
+- Giá lúc thêm vào giỏ: 100.000
+- Giá hiện tại: 120.000
+
+Nếu hệ thống sử dụng giá cũ:
+
+```text
+5 × 100.000 = 500.000
+```
+
+thì tổng tiền sẽ không chính xác.
+
+Kết quả đúng phải là:
+
+```text
+5 × 120.000 = 600.000
+```
+
+## Vấn đề thứ tư: Số lượng không hợp lệ
+
+Nếu hệ thống không kiểm tra số lượng đầu vào thì người dùng có thể gửi:
+
+```text
+0
+-1
+-5
+```
+
+Điều này có thể làm xuất hiện các trạng thái dữ liệu không hợp lệ như:
+
+- Số lượng âm trong giỏ hàng
+- Tổng tiền âm
+- Giỏ hàng chứa sản phẩm có số lượng bằng 0
+
+## Kết luận
+
+Trong kịch bản trên có nhiều điểm tiềm ẩn gây lỗi nếu ShoppingCartService không được thiết kế và kiểm thử đầy đủ:
+
+- Không kiểm tra lại tồn kho khi cập nhật giỏ hàng
+- Không xử lý sản phẩm đã bị xóa khỏi hệ thống
+- Không cập nhật giá hiện hành
+- Không kiểm tra số lượng hợp lệ
+- Có thể xảy ra tình trạng bán vượt số lượng tồn kho thực tế
+
+Những lỗi này ảnh hưởng trực tiếp đến trải nghiệm người dùng và có thể gây mất doanh thu cho hệ thống.
